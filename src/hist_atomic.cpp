@@ -1,5 +1,7 @@
 // Histogram song song bằng OpenMP atomic
 // Build: g++ -O2 -fopenmp -std=c++17 -o build/hist_atomic src/hist_atomic.cpp
+// Bản đối chứng không atomic (cố ý có race condition):
+//        g++ -O2 -fopenmp -std=c++17 -DNO_ATOMIC -o build/hist_noatomic src/hist_atomic.cpp
 // Chạy:  ./build/hist_atomic N K T dist [reps]
 //        dist = uniform | skewed, reps mặc định 5
 
@@ -43,7 +45,14 @@ static void hist_sequential(const std::vector<int>& data, std::vector<long long>
     for (long long i = 0; i < N; ++i) hist[data[i]]++;
 }
 
-// Bản song song: mỗi lần cập nhật bin được bảo vệ bằng omp atomic
+// Bản song song: mỗi lần cập nhật bin được bảo vệ bằng omp atomic.
+// Biên dịch với -DNO_ATOMIC để bỏ atomic (bản đối chứng race condition, cố ý sai).
+#ifdef NO_ATOMIC
+static const char* METHOD = "noatomic";
+#else
+static const char* METHOD = "atomic";
+#endif
+
 static void hist_atomic(const std::vector<int>& data, std::vector<long long>& hist, int T) {
     std::fill(hist.begin(), hist.end(), 0LL);
     const long long N = (long long)data.size();
@@ -51,7 +60,9 @@ static void hist_atomic(const std::vector<int>& data, std::vector<long long>& hi
     long long* h = hist.data();
 #pragma omp parallel for schedule(static) num_threads(T)
     for (long long i = 0; i < N; ++i) {
+#ifndef NO_ATOMIC
 #pragma omp atomic
+#endif
         h[d[i]]++;
     }
 }
@@ -147,19 +158,27 @@ int main(int argc, char** argv) {
     bool correct = (hist_seq == hist_par);
     const char* ok = correct ? "YES" : "NO";
 
-    std::printf("method=atomic dist=%s N=%lld K=%d T=%d reps=%d\n", dist.c_str(), N, K, T, reps);
+    std::printf("method=%s dist=%s N=%lld K=%d T=%d reps=%d\n", METHOD, dist.c_str(), N, K, T,
+                reps);
     std::printf("gen_ms=%.3f\n", gen_ms);
     std::printf("seq    : median=%.3f ms min=%.3f ms max=%.3f ms std=%.3f ms iqr=%.3f ms\n",
                 seq.median, seq.min, seq.max, seq.std, seq.iqr);
-    std::printf("atomic : median=%.3f ms min=%.3f ms max=%.3f ms std=%.3f ms iqr=%.3f ms\n",
+    std::printf("%-8s: median=%.3f ms min=%.3f ms max=%.3f ms std=%.3f ms iqr=%.3f ms\n", METHOD,
                 par.median, par.min, par.max, par.std, par.iqr);
     std::printf("speedup(median)=%.3f\n", par.median > 0 ? seq.median / par.median : 0.0);
+#ifdef NO_ATOMIC
+    // Lần chạy cuối của bản không atomic: tổng các bin so với N
+    long long sum = 0;
+    for (long long x : hist_par) sum += x;
+    std::printf("sum(hist)=%lld N=%lld lost_updates=%lld lost_pct=%.2f%%\n", sum, N, N - sum,
+                100.0 * (double)(N - sum) / (double)N);
+#endif
     std::printf("correct=%s\n", ok);
 
     // Dòng CSV duy nhất để script gom kết quả. Thứ tự cột:
     // method,dist,N,K,T,median_ms,min_ms,max_ms,std_ms,iqr_ms,seq_median_ms,correct
-    std::printf("CSV,atomic,%s,%lld,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s\n", dist.c_str(), N, K,
-                T, par.median, par.min, par.max, par.std, par.iqr, seq.median, ok);
+    std::printf("CSV,%s,%s,%lld,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s\n", METHOD, dist.c_str(), N,
+                K, T, par.median, par.min, par.max, par.std, par.iqr, seq.median, ok);
 
     return correct ? 0 : 2;
 }
