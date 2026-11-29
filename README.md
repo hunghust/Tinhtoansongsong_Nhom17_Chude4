@@ -14,7 +14,7 @@
 - **CPU:** Intel(R) Core(TM) i5-3337U CPU @ 1.80GHz (2 Cores / 4 Logical Processors)
 - **Bộ nhớ đệm:** L1 128 KB, L2 512 KB, L3 3.0 MB
 - **RAM:** 4.0 GB DDR3 (1600 MHz)
-- **Trình biên dịch:** GCC (MinGW-w64) bản 32-bit
+- **Trình biên dịch:** GCC (MinGW-w64) bản 64-bit
 - **Cờ tối ưu biên dịch:** `-O3 -fopenmp -Wall`
 
 ## 3. Quy chuẩn thực nghiệm
