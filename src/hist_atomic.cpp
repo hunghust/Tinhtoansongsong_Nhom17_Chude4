@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <random>
@@ -55,16 +56,33 @@ static void hist_atomic(const std::vector<int>& data, std::vector<long long>& hi
     }
 }
 
-// Thống kê thời gian: median, min, max
+// Thống kê thời gian: median, min, max và độ phân tán (std, IQR)
 struct Stats {
-    double median, min, max;
+    double median, min, max, std, iqr;
 };
+
+// Phân vị q ∈ [0,1] trên mảng đã sắp xếp, nội suy tuyến tính (giống numpy mặc định)
+static double quantile_sorted(const std::vector<double>& v, double q) {
+    double pos = q * (double)(v.size() - 1);
+    size_t lo = (size_t)pos;
+    size_t hi = std::min(lo + 1, v.size() - 1);
+    double frac = pos - (double)lo;
+    return v[lo] + frac * (v[hi] - v[lo]);
+}
 
 static Stats compute_stats(std::vector<double> v) {
     std::sort(v.begin(), v.end());
     size_t n = v.size();
-    double med = (n % 2 == 1) ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
-    return {med, v.front(), v.back()};
+    double med = quantile_sorted(v, 0.5);
+    // Độ lệch chuẩn mẫu (chia n-1); bằng 0 nếu chỉ có 1 lần đo
+    double mean = 0.0;
+    for (double x : v) mean += x;
+    mean /= (double)n;
+    double ss = 0.0;
+    for (double x : v) ss += (x - mean) * (x - mean);
+    double sd = (n > 1) ? std::sqrt(ss / (double)(n - 1)) : 0.0;
+    double iqr = quantile_sorted(v, 0.75) - quantile_sorted(v, 0.25);
+    return {med, v.front(), v.back(), sd, iqr};
 }
 
 // Đồng hồ đo: steady_clock (omp_get_wtime trên MinGW chỉ có độ phân giải 1 ms)
@@ -131,14 +149,17 @@ int main(int argc, char** argv) {
 
     std::printf("method=atomic dist=%s N=%lld K=%d T=%d reps=%d\n", dist.c_str(), N, K, T, reps);
     std::printf("gen_ms=%.3f\n", gen_ms);
-    std::printf("seq    : median=%.3f ms min=%.3f ms max=%.3f ms\n", seq.median, seq.min, seq.max);
-    std::printf("atomic : median=%.3f ms min=%.3f ms max=%.3f ms\n", par.median, par.min, par.max);
+    std::printf("seq    : median=%.3f ms min=%.3f ms max=%.3f ms std=%.3f ms iqr=%.3f ms\n",
+                seq.median, seq.min, seq.max, seq.std, seq.iqr);
+    std::printf("atomic : median=%.3f ms min=%.3f ms max=%.3f ms std=%.3f ms iqr=%.3f ms\n",
+                par.median, par.min, par.max, par.std, par.iqr);
     std::printf("speedup(median)=%.3f\n", par.median > 0 ? seq.median / par.median : 0.0);
     std::printf("correct=%s\n", ok);
 
-    // Dòng CSV duy nhất để script gom kết quả
-    std::printf("CSV,atomic,%s,%lld,%d,%d,%.3f,%.3f,%.3f,%.3f,%s\n", dist.c_str(), N, K, T,
-                par.median, par.min, par.max, seq.median, ok);
+    // Dòng CSV duy nhất để script gom kết quả. Thứ tự cột:
+    // method,dist,N,K,T,median_ms,min_ms,max_ms,std_ms,iqr_ms,seq_median_ms,correct
+    std::printf("CSV,atomic,%s,%lld,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s\n", dist.c_str(), N, K,
+                T, par.median, par.min, par.max, par.std, par.iqr, seq.median, ok);
 
     return correct ? 0 : 2;
 }
