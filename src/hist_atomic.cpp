@@ -1,0 +1,144 @@
+// Histogram song song bằng OpenMP atomic
+// Build: g++ -O2 -fopenmp -std=c++17 -o build/hist_atomic src/hist_atomic.cpp
+// Chạy:  ./build/hist_atomic N K T dist [reps]
+//        dist = uniform | skewed, reps mặc định 5
+
+#include <omp.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <random>
+#include <string>
+#include <vector>
+
+// Seed cố định để mọi phương án dùng cùng dữ liệu đầu vào
+static const unsigned SEED = 12345u;
+
+// Sinh dữ liệu: uniform = đều trong [0, K-1];
+// skewed = 90% phần tử là 0, 10% còn lại đều trong [1, K-1]
+static std::vector<int> generate_data(long long N, int K, const std::string& dist) {
+    std::vector<int> data(N);
+    std::mt19937 rng(SEED);
+    if (dist == "uniform") {
+        std::uniform_int_distribution<int> u(0, K - 1);
+        for (long long i = 0; i < N; ++i) data[i] = u(rng);
+    } else {
+        std::uniform_real_distribution<double> p(0.0, 1.0);
+        std::uniform_int_distribution<int> u(1, std::max(1, K - 1));
+        for (long long i = 0; i < N; ++i) {
+            if (K == 1 || p(rng) < 0.9) data[i] = 0;
+            else data[i] = u(rng);
+        }
+    }
+    return data;
+}
+
+// Bản tuần tự: dùng làm ground truth
+static void hist_sequential(const std::vector<int>& data, std::vector<long long>& hist) {
+    std::fill(hist.begin(), hist.end(), 0LL);
+    const long long N = (long long)data.size();
+    for (long long i = 0; i < N; ++i) hist[data[i]]++;
+}
+
+// Bản song song: mỗi lần cập nhật bin được bảo vệ bằng omp atomic
+static void hist_atomic(const std::vector<int>& data, std::vector<long long>& hist, int T) {
+    std::fill(hist.begin(), hist.end(), 0LL);
+    const long long N = (long long)data.size();
+    const int* d = data.data();
+    long long* h = hist.data();
+#pragma omp parallel for schedule(static) num_threads(T)
+    for (long long i = 0; i < N; ++i) {
+#pragma omp atomic
+        h[d[i]]++;
+    }
+}
+
+// Thống kê thời gian: median, min, max
+struct Stats {
+    double median, min, max;
+};
+
+static Stats compute_stats(std::vector<double> v) {
+    std::sort(v.begin(), v.end());
+    size_t n = v.size();
+    double med = (n % 2 == 1) ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
+    return {med, v.front(), v.back()};
+}
+
+// Đồng hồ đo: steady_clock (omp_get_wtime trên MinGW chỉ có độ phân giải 1 ms)
+using Clock = std::chrono::steady_clock;
+
+static double elapsed_ms(Clock::time_point t0, Clock::time_point t1) {
+    return std::chrono::duration<double, std::milli>(t1 - t0).count();
+}
+
+// Đo thời gian (ms) của một hàm: 1 lần warm-up rồi reps lần
+template <typename F>
+static Stats time_it(F f, int reps) {
+    f();  // warm-up
+    std::vector<double> times;
+    times.reserve(reps);
+    for (int r = 0; r < reps; ++r) {
+        auto t0 = Clock::now();
+        f();
+        auto t1 = Clock::now();
+        times.push_back(elapsed_ms(t0, t1));
+    }
+    return compute_stats(times);
+}
+
+static void usage(const char* prog) {
+    std::fprintf(stderr, "Usage: %s N K T dist(uniform|skewed) [reps=5]\n", prog);
+}
+
+int main(int argc, char** argv) {
+    // Đọc và kiểm tra tham số dòng lệnh
+    if (argc < 5 || argc > 6) {
+        usage(argv[0]);
+        return 1;
+    }
+    long long N = std::atoll(argv[1]);
+    int K = std::atoi(argv[2]);
+    int T = std::atoi(argv[3]);
+    std::string dist = argv[4];
+    int reps = (argc == 6) ? std::atoi(argv[5]) : 5;
+
+    if (N <= 0 || K <= 0 || T <= 0 || reps <= 0 || (dist != "uniform" && dist != "skewed")) {
+        usage(argv[0]);
+        return 1;
+    }
+
+    // Thông tin môi trường: số luồng tối đa và độ phân giải đồng hồ OpenMP
+    std::printf("omp_max_threads=%d\n", omp_get_max_threads());
+    std::printf("omp_wtick=%.3e s\n", omp_get_wtick());
+
+    // Sinh dữ liệu, đo thời gian riêng
+    auto g0 = Clock::now();
+    std::vector<int> data = generate_data(N, K, dist);
+    double gen_ms = elapsed_ms(g0, Clock::now());
+
+    std::vector<long long> hist_seq(K), hist_par(K);
+
+    // Đo bản tuần tự và bản atomic với cùng quy trình
+    Stats seq = time_it([&] { hist_sequential(data, hist_seq); }, reps);
+    Stats par = time_it([&] { hist_atomic(data, hist_par, T); }, reps);
+
+    // So sánh kết quả với ground truth
+    bool correct = (hist_seq == hist_par);
+    const char* ok = correct ? "YES" : "NO";
+
+    std::printf("method=atomic dist=%s N=%lld K=%d T=%d reps=%d\n", dist.c_str(), N, K, T, reps);
+    std::printf("gen_ms=%.3f\n", gen_ms);
+    std::printf("seq    : median=%.3f ms min=%.3f ms max=%.3f ms\n", seq.median, seq.min, seq.max);
+    std::printf("atomic : median=%.3f ms min=%.3f ms max=%.3f ms\n", par.median, par.min, par.max);
+    std::printf("speedup(median)=%.3f\n", par.median > 0 ? seq.median / par.median : 0.0);
+    std::printf("correct=%s\n", ok);
+
+    // Dòng CSV duy nhất để script gom kết quả
+    std::printf("CSV,atomic,%s,%lld,%d,%d,%.3f,%.3f,%.3f,%.3f,%s\n", dist.c_str(), N, K, T,
+                par.median, par.min, par.max, seq.median, ok);
+
+    return correct ? 0 : 2;
+}
