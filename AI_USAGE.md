@@ -14,5 +14,17 @@
 - Kiểm chứng: Đối chiếu toàn bộ các đầu mục với file Huong_dan_TTSS.docx để đảm bảo thỏa mãn 100% tiêu chí chấm điểm.
 - Commit/issue liên quan: Commit khởi tạo dự án.
 
+### 2
+- Thời gian: 2026-11-30
+- Người sử dụng: Nguyễn Trí Hùng
+- Công cụ/mô hình: Gemini
+- Mục đích: Thiết kế và sinh mã nguồn C cho các module tiện ích dùng chung: bộ sinh dữ liệu ngẫu nhiên xác định (data_gen.h, data_gen.c) và bộ kiểm thử tính đúng đắn (verify.h).
+- Prompt hoặc tóm tắt prompt: Viết code C cho data_gen.h, data_gen.c (sinh dữ liệu phân phối đều và phân phối lệch bằng thuật toán xorshift32 không phụ thuộc RAND_MAX của Windows, kèm hàm đọc file text) và verify.h (hàm kiểm chứng sai số tương đối cho tích vô hướng và kiểm chứng khớp từng bin, tổng phần tử cho histogram).
+- Kết quả: Nhận được mã nguồn hoàn chỉnh của data_gen.h, data_gen.c sử dụng xorshift32 với seed xác định để đồng bộ kết quả trên mọi máy, cùng verify.h hỗ trợ kiểm chứng độc lập trước và sau khi đo hiệu năng.
+- Phần đã sử dụng: Toàn bộ code cho src/common/data_gen.h, src/common/data_gen.c và src/common/verify.h.
+- Chỉnh sửa của nhóm: Kiểm tra kiểu dữ liệu long long cho mảng bin tránh tràn số khi kích thước dữ liệu lớn, cố định ngưỡng xác suất 90% cho phân phối lệch và thêm kiểm tra mã lỗi cấp phát bộ nhớ.
+- Kiểm chứng: Biên dịch thử nghiệm với gcc trên Windows, đối chiếu kết quả hàm đọc file với dữ liệu mẫu nhỏ sample_small.txt và sample_small_expected.txt.
+- Commit/issue liên quan: Commit 2 (feat(common): implement timer, verifier, xorshift data generator, and small test sample).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
