@@ -1,0 +1,185 @@
+========================================================================================
+   HƯỚNG DẪN BỔ SUNG CHO THÀNH VIÊN 2 & THÀNH VIÊN 3 (NHÓM 17)
+========================================================================================
+
+Phần khung sườn dự án đã được dựng sẵn hoàn chỉnh:
+- Đã có file build.bat tự động biên dịch ở thư mục gốc.
+- Đã có toàn bộ Bài A1 (bin/a1.exe) và bản Tuần tự Histogram (bin/hist.exe).
+- Cơ chế đo thời gian 4 mốc (init, io, compute, total), kiểm chứng tính đúng đắn 
+  (verified) và in ra đúng 1 dòng CSV đã được tích hợp sẵn trong main_hist.c.
+
+Dưới đây là phần việc cụ thể và hướng dẫn chi tiết cơ chế cho hai bạn:
+
+========================================================================================
+PHẦN 1: NHIỆM VỤ CỦA THÀNH VIÊN 2 (BẢN ATOMIC & SCRIPT BENCHMARK RUNNER)
+========================================================================================
+
+1.1. Viết code thuật toán Atomic:
+- Tạo file: src/histogram/hist_atomic.c
+- Khớp đúng interface đã khai báo trong src/histogram/histogram.h:
+  void histogram_atomic(const int *data, size_t n, long long *bins, int num_bins, int num_threads);
+- Viết tài liệu thiết kế PCAM: docs/pcam_atomic.md (phân tích 4 bước: Partitioning,
+  Communication, Agglomeration, Mapping cho giải pháp Atomic).
+
+1.2. Xây dựng Script đo đạc thực nghiệm tự động:
+- Tạo file: scripts/run_benchmarks.py (hoặc scripts/run_benchmarks.ps1 nếu dùng PowerShell).
+- Cơ chế hoạt động của Script này:
+  * Bước 1 (Pre-flight): Gọi chạy 'cmd /c build.bat' 1 lần duy nhất ở đầu script để biên
+    dịch mã nguồn C mới nhất ra bin/a1.exe và bin/hist.exe. Nếu build lỗi thì dừng ngay.
+  * Bước 2: Tạo thư mục 'results/' nếu chưa có.
+  * Bước 3: Tạo file kết quả 'results/benchmark_results.csv' và in dòng header CSV:
+    task,method,n,bins,dist,threads,init_s,io_s,compute_s,total_s,verified
+  * Bước 4: Chạy vòng lặp quét qua toàn bộ ma trận thực nghiệm (chạy subprocess gọi .exe):
+    
+    [A] Vòng lặp Bài A1:
+      - Kích thước N in [5000000, 25000000, 60000000]
+      - Tuần tự: method = 'seq', threads = 1 (Lặp 5 lần)
+        Lệnh gọi: bin/a1.exe seq <N> 1 --verify
+      - Song song: method = 'omp', threads in [1, 2, 3, 4] (Mỗi cấu hình lặp 5 lần)
+        Lệnh gọi: bin/a1.exe omp <N> <threads> --verify
+
+    [B] Vòng lặp Bài Histogram (Chủ đề 4):
+      - Kích thước N in [10000000, 50000000, 250000000]
+      - Số bin K in [64, 256, 4096]
+      - Phân phối dist in ['uniform', 'skewed']
+      - Tuần tự (Ground Truth):
+        method = 'seq', threads = 1 (Lặp 5 lần)
+        Lệnh gọi: bin/hist.exe seq <N> <K> <dist> 1 --verify
+      - Song song Atomic (Phương án 1):
+        method = 'atomic', threads in [1, 2, 3, 4] (Lặp 5 lần)
+        Lệnh gọi: bin/hist.exe atomic <N> <K> <dist> <threads> --verify
+      - Song song Local Reduction (Phương án 2):
+        method = 'reduction', threads in [1, 2, 3, 4] (Lặp 5 lần)
+        Lệnh gọi: bin/hist.exe reduction <N> <K> <dist> <threads> --verify
+
+  * Bước 5: Bắt stdout của từng lệnh gọi .exe và ghi nối dòng trực tiếp vào file kết quả 'results/benchmark_results.csv'.
+
+1.3. Cập nhật nhật ký AI:
+- Bổ sung nội dung tương tác AI vào mục '## Lịch sử' trong file AI_USAGE.md.
+
+========================================================================================
+PHẦN 2: NHIỆM VỤ CỦA THÀNH VIÊN 3 (BẢN LOCAL REDUCTION & SCRIPT THỐNG KÊ, VẼ BIỂU ĐỒ)
+========================================================================================
+
+2.1. Viết code thuật toán Local Reduction:
+- Tạo file: src/histogram/hist_reduction.c
+- Khớp đúng interface đã khai báo trong src/histogram/histogram.h:
+  void histogram_reduction(const int *data, size_t n, long long *bins, int num_bins, int num_threads);
+- Viết tài liệu thiết kế PCAM: docs/pcam_reduction.md (làm rõ giải pháp triệt tiêu tranh
+  chấp bộ nhớ bằng mảng cục bộ).
+
+2.2. Xây dựng Script xử lý số liệu thống kê và vẽ biểu đồ:
+- Tạo file: scripts/plot_results.py (sử dụng Python: pandas, matplotlib, seaborn).
+- Cơ chế xử lý số liệu:
+  * Bước 1: Đọc dữ liệu từ 'results/benchmark_results.csv' do Thành viên 2 xuất ra.
+  * Bước 2 (Lọc và Làm sạch):
+    - Kiểm tra cột 'verified': chỉ lấy các dòng có verified == 1.
+    - Nhóm (groupby) theo các thuộc tính: [task, method, n, bins, dist, threads].
+    - Với 5 lần lặp của mỗi cấu hình:
+      + Tính Trung vị (Median) của compute_s -> Đây là giá trị thời gian chuẩn T dùng
+        để tính Speedup (tránh bị ảnh hưởng bởi nhiễu hệ điều hành lúc chạy đột biến).
+      + Tính các chỉ số thống kê phân tán: Min, Max, Độ lệch chuẩn (Std), IQR.
+  * Bước 3 (Tính toán chỉ số song song):
+    - Lấy thời gian tuần tự làm mốc: T_seq = Median(compute_s) của method='seq' (threads=1)
+      tại cùng (n, bins, dist).
+    - Tính Gia tốc Speedup: S(p) = T_seq / T_parallel(p)
+    - Tính Hiệu năng Efficiency: E(p) = S(p) / p
+    - Xuất bảng tổng hợp số liệu đã tính ra: results/summary_metrics.csv
+  * Bước 4 (Vẽ biểu đồ và lưu ảnh vào results/plots/):
+    [CHI TIẾT & CHÚ THÍCH CÁC BIỂU ĐỒ CẦN VẼ]
+    - BIỂU ĐỒ 1: Gia tốc Speedup theo số luồng cho Bài A1 (Tích vô hướng).
+
+      * Trục hoành (X): Số luồng (threads in [1, 2, 3, 4]).
+
+      * Trục tung (Y): Speedup S(p) = T_seq / T_omp(p).
+
+      * Dạng vẽ: Line plot (3 đường tương ứng 3 kích thước N = 5M, 25M, 60M), vẽ thêm 1
+
+        đường nét đứt chuẩn Linear Speedup (S = p) để đối chiếu.
+
+      * Chú thích/Ý nghĩa cần phân tích trong báo cáo:
+
+        + Giải thích hiện tượng Memory-Bound (nghẽn băng thông RAM): Tích vô hướng có mật
+
+          độ tính toán thấp (chỉ 1 phép nhân + 1 phép cộng cho mỗi 16 bytes nạp từ RAM).
+
+        + Giải thích hiệu ứng Hyper-Threading: Do CPU chỉ có 2 core vật lý thực (4 logical
+
+          threads), khi tăng từ 2 lên 4 threads thì tài nguyên tính toán và bus RAM bị chia
+
+          sẻ nên Speedup sẽ bị bão hòa (plateau), không tăng gấp đôi như đường lý thuyết.
+
+        + Chi phí overhead: Ở N nhỏ (5M), overhead tạo luồng làm Speedup thấp hơn N lớn.
+
+    - BIỂU ĐỒ 2: So sánh Speedup giữa Atomic vs Reduction trên phân phối đều (uniform).
+
+      * Trục X: Số luồng (1, 2, 3, 4).
+
+      * Trục Y: Speedup S(p).
+
+      * So sánh 2 đường của 2 phương pháp tại cùng một mức N và K cố định (ví dụ N=50M, K=256).
+
+    - BIỂU ĐỒ 3 (TRỌNG TÂM): So sánh hiệu năng giữa Atomic và Reduction trên phân phối lệch (skewed 90% bin 0).
+
+      * Trục X: Số luồng (1, 2, 3, 4).
+
+      * Trục Y: Thời gian tính toán compute_s (hoặc Speedup).
+
+      * So sánh 2 phương pháp trên cùng dữ liệu skewed: Làm nổi bật việc bản Atomic bị "sập"
+
+        tốc độ do xung đột tranh chấp ô nhớ bin 0 (Lock contention / Cache Line Bouncing),
+
+        trong khi bản Local Reduction vẫn duy trì tốc độ cao do mỗi luồng đếm độc lập.
+
+    - BIỂU ĐỒ 4: Ảnh hưởng của số lượng Bins (K) đến thời gian thực thi của Histogram.
+
+      * Trục hoành (X): Số lượng bins K in [64, 256, 4096] (trục logarit hoặc dạng rời rạc).
+
+      * Trục tung (Y): Thời gian tính toán thuần Median compute_s (giây hoặc ms).
+
+      * Dạng vẽ: Bar chart nhóm (Grouped Bar Chart) hoặc Line chart, cố định ở mức N lớn
+
+        (ví dụ N = 50M hoặc 250M) và cố định 4 threads, đặt cạnh nhau giữa Atomic và Reduction.
+
+      * Chú thích/Ý nghĩa cần phân tích trong báo cáo:
+
+        + Đối với Atomic: Khi K nhỏ (K = 64), toàn bộ các luồng dồn vào dải ô nhớ rất hẹp,
+
+          xung đột tranh chấp ô nhớ cực cao -> chạy chậm. Khi K tăng (K = 4096), các luồng
+
+          ghi rải rác ra vùng nhớ rộng hơn -> giảm xung đột tức thời -> thời gian giảm nhẹ.
+
+        + Đối với Reduction: Mỗi luồng cần mảng riêng size K. Khi K nhỏ (64, 256), mảng cục
+
+          bộ nằm trọn trong L1 Cache (32KB/core) -> chạy siêu nhanh. Khi K lớn (4096), mảng
+
+          phình to ra L2/L3 Cache và bước gom cuối (reduction gộp mảng) tốn nhiều thao tác
+
+          hơn -> thời gian có xu hướng tăng nhẹ.
+
+        + Đánh đổi kiến trúc (Trade-off): Phản ánh rõ bài toán "Tranh chấp khóa (Atomic)" vs
+
+          "Hiệu năng bộ nhớ đệm Cache Locality & Chi phí thu gom (Reduction)".
+
+2.3. Cập nhật nhật ký AI:
+- Bổ sung nội dung tương tác AI vào mục '## Lịch sử' trong file AI_USAGE.md.
+
+========================================================================================
+PHẦN 3: CÁCH PHỐI HỢP, BIÊN DỊCH VÀ KIỂM THỬ TRONG QUÁ TRÌNH LÀM
+========================================================================================
+
+- Sau khi viết xong hist_atomic.c hoặc hist_reduction.c, hai bạn chỉ cần mở terminal ở
+  thư mục gốc và gõ:
+      .\build.bat
+  File build.bat đã được lập trình thông minh: nếu phát hiện hist_atomic.c và 
+  hist_reduction.c đã được tạo, nó sẽ tự động liên kết code thật thay thế cho file stub 
+  tạm thời để tạo ra bin/hist.exe hoàn chỉnh.
+
+- Lệnh chạy thử nghiệm nhanh bản Atomic (ví dụ N = 10M, K = 256, 4 threads, phân phối đều) (để test nhanh):
+      .\bin\hist.exe atomic 10000000 256 uniform 4 --verify
+
+- Lệnh chạy thử nghiệm nhanh bản Reduction (để test nhanh):
+      .\bin\hist.exe reduction 10000000 256 uniform 4 --verify
+
+- Luôn đảm bảo cột cuối cùng in ra là 'verified,1' trước khi chạy script đo số liệu lớn!
+========================================================================================
