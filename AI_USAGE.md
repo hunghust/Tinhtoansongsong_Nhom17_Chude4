@@ -59,5 +59,41 @@
 - Kiểm chứng: Chạy thử .\build.bat trên terminal VS Code, kiểm tra cả hai file thực thi bin\a1.exe và bin\hist.exe được tạo mới thành công không lỗi.
 - Commit/issue liên quan: Commit cập nhật công cụ tiện ích biên dịch.
 
+### 6
+- Thời gian: 2026-12-06
+- Người sử dụng: Kim Duy Vương
+- Công cụ/mô hình: Gemini
+- Mục đích: Rà soát cấu trúc dự án của Thành viên 1 và hoàn thiện cài đặt thuật toán Local Histogram + Reduction bằng ngôn ngữ C (`src/histogram/hist_reduction.c`) để tích hợp vào `build.bat`.
+- Prompt hoặc tóm tắt prompt: Đối chiếu với bộ khung của Thành viên 1 (`guideline.txt`, `build.bat`, `src/histogram/histogram.h`, `src/histogram/hist_seq.c`), nhờ hỗ trợ chuyển logic đếm mảng cục bộ từ bản thử nghiệm `src/hist_reduction.cpp` sang C thuần trong `src/histogram/hist_reduction.c` dùng đệm cache line tránh false sharing.
+- Kết quả: Hoàn thiện `src/histogram/hist_reduction.c` khớp đúng chữ ký hàm `histogram_reduction(...)` trong `histogram.h`, dùng `calloc` kèm bước nhảy `stride` bội số `CACHE_LINE_LL = 8` (64 byte), đếm độc lập trên `local_bins` và cộng gộp sau rào chắn.
+- Phần đã sử dụng: Tham khảo cấu trúc kiểm tra biên và xóa mảng của `hist_seq.c` (Thành viên 1) kết hợp mã nguồn C được AI gợi ý hỗ trợ cho `src/histogram/hist_reduction.c`.
+- Chỉnh sửa của nhóm: Rà soát lại điều kiện biên, dọn bỏ file thực thi dư `hist_reduction.exe` và đối chiếu quy chuẩn đặt tên file theo `build.bat`.
+- Kiểm chứng: Biên dịch sạch bằng `gcc -O3 -fopenmp -Wall -Wextra`; chạy thử tích hợp với `main_hist.c`, `hist_seq.c`, `data_gen.c` cho `verified = 1` trên dữ liệu mẫu `data/sample_small.txt` và các cấu hình sinh RAM (`N = 10M`, `K = 256, 4096`, `uniform`/`skewed`, `threads = 1, 4`).
+- Commit/issue liên quan: Commit `de66301` (`feat(hist): implement local histogram reduction in C for build.bat`).
+
+### 7
+- Thời gian: 2026-12-06
+- Người sử dụng: Kim Duy Vương
+- Công cụ/mô hình: Gemini
+- Mục đích: Xây dựng tài liệu thiết kế song song PCAM cho phương pháp Local Histogram + Reduction (`docs/pcam_reduction.md`) và xử lý lỗi hiển thị công thức trên GitHub.
+- Prompt hoặc tóm tắt prompt: Tham khảo tài liệu `docs/pcam_a1.md` và hướng dẫn `guideline.txt` của Thành viên 1, nhờ hỗ trợ soạn thảo phân tích 4 bước PCAM cho `src/histogram/hist_reduction.c`, sau đó nhờ kiểm tra và sửa lỗi render ký tự `_` trong MathJax trên GitHub.
+- Kết quả: Hoàn thành `docs/pcam_reduction.md` trình bày rõ Partitioning, Communication (0 xung đột ở pha đếm, O(T * K) ở pha gộp), Agglomeration (đánh đổi cache L1/L2 theo K), Mapping (đệm cache line chống false sharing) và khắc phục lỗi `'_' allowed only in math mode`.
+- Phần đã sử dụng: Dàn ý tham khảo từ `docs/pcam_a1.md` và `guideline.txt` (Thành viên 1) cùng nội dung nháp do AI hỗ trợ soạn thảo và chỉnh lỗi cú pháp Markdown/MathJax.
+- Chỉnh sửa của nhóm: Rút gọn phần mở đầu, lược bỏ các mục chưa có số liệu thực nghiệm chung của cả nhóm trước khi duyệt trên GitHub, rồi kiểm tra lại hiển thị thực tế trên nhánh `main`.
+- Kiểm chứng: Đối chiếu nội dung với cài đặt thực tế trong `src/histogram/hist_reduction.c` và kiểm tra trực tiếp trang hiển thị Markdown trên GitHub sau khi sửa lỗi MathJax.
+- Commit/issue liên quan: Commit `6acad5d` (`docs(hist): add PCAM design document for local reduction`) và `ada439e` (`docs(hist): fix GitHub MathJax underscore rendering in pcam_reduction.md`).
+
+### 8
+- Thời gian: 2026-12-06
+- Người sử dụng: Kim Duy Vương
+- Công cụ/mô hình: Gemini
+- Mục đích: Nâng cấp script xử lý thống kê và vẽ biểu đồ (`scripts/plot_results.py`) theo đúng chuẩn CSV và tiêu chí tính Speedup của Thành viên 1.
+- Prompt hoặc tóm tắt prompt: Dựa trên định dạng 11 cột CSV trong `src/common/timer.h` và hướng dẫn xử lý số liệu trong `guideline.txt` của Thành viên 1, nhờ hỗ trợ sửa `scripts/plot_results.py` để tính Speedup đúng so với mốc tuần tự `seq` thay vì `threads = 1` của từng phương pháp, tính đầy đủ Median/IQR/Std/Efficiency và vẽ 4 biểu đồ chuẩn.
+- Kết quả: Script `scripts/plot_results.py` lọc `verified == 1`, tính `runs`, `median_s`, `mean_s`, `min_s`, `max_s`, `std_s`, `iqr_s`, `speedup` (chia cho `T_seq` của `method == 'seq'`), `efficiency`, xuất `results/summary_metrics.csv` và vẽ 4 biểu đồ vào `results/plots/`.
+- Phần đã sử dụng: Quy chuẩn cột CSV từ `timer.h` và đặc tả 4 biểu đồ trong `guideline.txt` (Thành viên 1) kết hợp phần mã Python được AI hỗ trợ viết lại trong `scripts/plot_results.py`.
+- Chỉnh sửa của nhóm: Kiểm tra lại cách chọn (N, K) đại diện và bổ sung hỗ trợ tham số dòng lệnh `--input`, `--output-dir` để dễ chạy kiểm thử.
+- Kiểm chứng: Kiểm tra tĩnh bằng `pyrefly` (`0 errors`) và chạy thử end-to-end với file CSV giả lập (bao gồm dòng `verified = 0`), xác nhận xuất đúng `summary_metrics.csv` và 4 file ảnh PNG.
+- Commit/issue liên quan: Commit `520e477` (`feat(scripts): compute median/IQR/speedup vs seq and generate 4 plots`).
+
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
