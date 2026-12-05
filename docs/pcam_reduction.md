@@ -9,7 +9,7 @@ Tài liệu này phân tích thiết kế thuật toán tính histogram song son
 
 ## 1. Mô tả bài toán & Động lực thiết kế
 
-* **Đầu vào:** Mảng `data[0..N-1]` gồm $N$ số nguyên không âm, với giá trị thuộc $[0, K-1]$ ($K = \text{num\_bins}$).
+* **Đầu vào:** Mảng `data[0..N-1]` gồm $N$ số nguyên không âm, với giá trị thuộc $[0, K-1]$ (`K = num_bins`).
 * **Đầu ra:** Mảng `bins[0..K-1]` kiểu `long long`, trong đó `bins[b]` là số phần tử có giá trị bằng `b`.
 * **Ràng buộc kiểm chứng:** $\sum_{b=0}^{K-1} \text{bins}[b] = N$ (khi mọi phần tử hợp lệ) và khớp từng bin với bản tuần tự `histogram_seq`.
 
@@ -39,7 +39,7 @@ Thay vì giao tiếp/đồng bộ trên từng phần tử như `atomic` ($N$ l�
    * Không cần `#pragma omp atomic`, không cần `#pragma omp critical` bên trong vòng lặp $N$ phần tử.
 2. **Pha thu gom (Reduction) — $O(T \cdot K)$ công việc, thực hiện 1 lần duy nhất:**
    * Sau khi toàn bộ $T$ luồng hoàn tất pha đếm (qua rào chắn ngầm của `#pragma omp parallel`), kết quả của $T$ mảng cục bộ được cộng gộp vào mảng đích `bins[0..K-1]`:
-     $$\text{bins}[b] = \sum_{t=0}^{T-1} \text{local\_bins}_t[b], \quad \forall b \in [0, K-1]$$
+     $$\text{bins}[b] = \sum_{t=0}^{T-1} \text{local-bins}_t[b], \quad \forall b \in [0, K-1]$$
    * Trong `src/histogram/hist_reduction.c`, pha gộp này được thực hiện tuần tự ngay sau vùng `#pragma omp parallel`, do đó không phát sinh chi phí khóa `#pragma omp critical` hay rào chắn phụ cho các kích thước $K$ khảo sát ($K \in \{64, 256, 4096\}$).
 
 **Đánh đổi bộ nhớ:** Để đổi lấy $0$ xung đột ghi, thuật toán sử dụng thêm không gian bộ nhớ phụ tỉ lệ với $O(T \cdot K)$ phần tử `long long`. Với $T = 4$ và $K = 4096$, bộ nhớ phụ chỉ khoảng $4 \times 4096 \times 8\text{ B} \approx 128\text{ KB}$ (rất nhỏ so với RAM hệ thống).
