@@ -8,9 +8,9 @@ Quy trình (theo guideline.txt, mục 1.2):
   5. Bắt stdout của từng lần chạy .exe và ghi nối vào file CSV.
 
 Chạy từ bất kỳ thư mục nào:
-    python scripts/run_benchmarks_atomic.py              # ma trận đầy đủ, 5 lần lặp
-    python scripts/run_benchmarks_atomic.py --quick      # ma trận nhỏ để thử nhanh
-    python scripts/run_benchmarks_atomic.py --only hist  # chỉ chạy Histogram
+    python scripts/run_benchmarks.py              # ma trận đầy đủ, 5 lần lặp
+    python scripts/run_benchmarks.py --quick      # ma trận nhỏ để thử nhanh
+    python scripts/run_benchmarks.py --only hist  # chỉ chạy Histogram
 """
 
 import argparse

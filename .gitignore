@@ -5,10 +5,12 @@
 bin/
 
 # Test outputs & temporary files
-results/
 data/large_*
-*.csv
 *.json
+*_quick.csv
+
+# Presentation slides (kept locally, not pushed to GitHub)
+Slide/
 
 # IDE / Editor configuration
 .vscode/

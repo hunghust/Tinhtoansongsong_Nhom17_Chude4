@@ -167,12 +167,12 @@ Mức độ contention do hai yếu tố quyết định: **có bao nhiêu cache
 
 - Khoảng 90% số lệnh atomic, từ **mọi** thread, nhắm vào cùng một địa chỉ `hist[0]`.
 - Gần như mọi lượt cập nhật đều phải chờ cache line của `hist[0]` chuyền tới lõi mình. Phần lớn công việc thực chất bị tuần tự hóa, cộng thêm chi phí chuyền cache line mà bản tuần tự không có.
-- Theo lập luận kiểu định luật Amdahl, phần bị tuần tự hóa lại chiếm phần lớn khối lượng việc, nên tăng tốc bị chặn rất thấp. Thậm chí **có thể chậm hơn bản tuần tự**.
-- **Tăng `K` không cứu được trường hợp này**: dù `K = 10000`, bin 0 vẫn nhận khoảng 90% lượt cập nhật. Điểm nóng nằm ở *phân bố dữ liệu*, không ở số bin.
+- Theo lập luận kiểu định luật Amdahl, phần bị tuần tự hóa lại chiếm phần lớn khối lượng việc, nên tăng tốc bị chặn rất thấp — thực tế **chậm hơn rất nhiều so với bản tuần tự**.
+- **Tăng `K` không cứu được trường hợp này**: dù `K = 64`, `256` hay `4096`, bin 0 vẫn nhận khoảng 90% lượt cập nhật. Điểm nóng nằm ở *phân bố dữ liệu*, không ở số bin.
 
-### 6.2. K nhỏ (16, 64) và false sharing
+### 6.2. K nhỏ (64, 256) và false sharing
 
-Cả bản C chính thức (`long long *bins`) lẫn bản thử nghiệm C++ (`std::vector<long long>`) đều lưu mỗi bin **8 byte**. Với cache line 64 byte (phổ biến trên x86-64, đúng với máy đo), **8 bin liên tiếp nằm chung một cache line**:
+Trong bản C chính thức (`long long *bins`), mỗi bin chiếm **8 byte**. Với cache line 64 byte (phổ biến trên x86-64, đúng với máy đo Intel i5-3337U), **8 bin liên tiếp nằm chung một cache line**:
 
 ```
 Cache line (64 byte)
@@ -185,41 +185,49 @@ Cache line (64 byte)
  -> 4 thread ghi 4 bin KHÁC NHAU nhưng vẫn tranh chấp cùng MỘT cache line
 ```
 
-- **K = 16**: `hist` chiếm 16 × 8 = 128 byte, tức **2 cache line** (nếu mảng được căn lề 64 byte, còn không thì trải trên 3 line). Ngay cả khi dữ liệu phân bố đều và hai thread không bao giờ tăng cùng một bin, chúng vẫn tranh chấp vài cache line ít ỏi đó. Đây là **false sharing**: các thread không chia sẻ dữ liệu về mặt logic, nhưng chia sẻ về mặt phần cứng. Về hành vi, trường hợp này gần giống việc mọi thread cùng tăng một hoặc hai biến đếm.
-- **K = 64**: `hist` chiếm 512 byte, tức khoảng **8 cache line**. Contention giảm so với `K = 16`, nhưng với 4 thread trở lên, khả năng nhiều thread cùng nhắm vào một line ở cùng thời điểm vẫn cao.
-- Với `K` nhỏ, `hist` còn quá nhỏ để chia đều theo lõi. Không có "vùng riêng" nào cho từng thread trong `hist`.
+- **K = 64**: `bins` chiếm 64 × 8 = 512 byte, tức khoảng **8 cache line**. Ngay cả khi dữ liệu phân bố đều và hai thread cập nhật hai bin khác nhau, xác suất chúng chạm cùng một cache line vẫn cao. Đây là **false sharing**: các thread không chia sẻ dữ liệu về mặt logic, nhưng chia sẻ về mặt phần cứng.
+- **K = 256**: `bins` chiếm 256 × 8 = 2048 byte (2 KB), tức khoảng **32 cache line**. Contention giảm nhẹ so với `K = 64`, nhưng ở `T = 2..4` luồng, chi phí giằng co cache line cộng với chi phí cố định của lệnh `lock add` vẫn làm thời gian tăng ngược khi thêm luồng.
 
-### 6.3. K lớn (10000) với dữ liệu đều
+### 6.3. K lớn (4096) với dữ liệu đều
 
-- `hist` chiếm 10000 × 8 = 80000 byte (khoảng **80 KB**), tức khoảng **1250 cache line**.
-- Với dữ liệu đều, mỗi lượt cập nhật rơi ngẫu nhiên vào một trong khoảng 1250 line. Xác suất hai thread cùng nhắm vào một line *ở cùng thời điểm* thấp, nên phần lớn lệnh atomic không phải chờ thread khác.
-- Chi phí còn lại chủ yếu là: (a) bản thân lệnh `lock` vẫn đắt hơn phép tăng thường kể cả khi không có tranh chấp; (b) truy cập ngẫu nhiên vào `hist` gây cache miss. 80 KB **lớn hơn L1 data cache** (thường 32 KB mỗi lõi) nhưng vừa L2 (256–512 KB mỗi lõi trên các CPU phổ biến).
-- Vì vậy kỳ vọng tăng tốc tốt nhất của phương án atomic rơi vào trường hợp này. Tuy nhiên, do chi phí của bản thân lệnh atomic, tăng tốc có thể vẫn thấp hơn tuyến tính.
+- `bins` chiếm 4096 × 8 = 32768 byte (**32 KB**), tức **512 cache line**.
+- Với dữ liệu đều, mỗi lượt cập nhật rơi ngẫu nhiên vào một trong 512 line. Xác suất hai thread cùng nhắm vào một line *ở cùng thời điểm* giảm mạnh, nên xung đột cache line giảm đáng kể so với `K = 64` và `K = 256`.
+- Tuy nhiên, chi phí vẫn còn cao vì **bản thân lệnh `lock add` đắt gấp ~5 lần phép tăng thường ngay cả ở `T = 1` luồng** (không tranh chấp), do lệnh có tiền tố `lock` hoạt động như một memory barrier và tốn ~15–20 chu kỳ CPU mỗi phần tử. Do đó `atomic` vẫn không thể đạt `S ≥ 1` so với bản tuần tự.
 
 ### 6.4. Tóm tắt định tính
 
 | Trường hợp | Số cache line "nóng" | Mức contention dự kiến |
 |---|---|---|
-| Lệch, mọi `K` | 1 (line chứa `hist[0]`) | Rất cao |
-| Đều, `K = 16` | khoảng 2 (false sharing toàn bộ) | Rất cao |
-| Đều, `K = 64` | khoảng 8 | Cao |
-| Đều, `K = 10000` | khoảng 1250, trải đều | Thấp |
+| Lệch (`skewed`), mọi `K` | 1 (line chứa `bins[0]`) | Rất cao |
+| Đều (`uniform`), `K = 64` | khoảng 8 (false sharing cao) | Cao |
+| Đều (`uniform`), `K = 256` | khoảng 32 | Trung bình – Cao |
+| Đều (`uniform`), `K = 4096` | khoảng 512, trải đều | Thấp (chủ yếu còn overhead lệnh `lock`) |
 
-Bảng trên là **dự đoán định tính** từ lập luận.
+Bảng trên là **dự đoán định tính** từ lập luận kiến trúc.
 
-### 6.5. Đối chiếu với số liệu đo
+### 6.5. Đối chiếu với số liệu thực nghiệm chính thức
 
-Thời gian trung vị 5 lần đo, `N = 100.000.000`, `T = 4`, đo bằng bản thử nghiệm trước đây (máy 8 lõi / 16 luồng):
+Số liệu trung vị (Median) qua 5 lần đo trên máy thực nghiệm chính thức của nhóm (Intel Core i5-3337U, 2 cores / 4 logical processors, nguồn `results/summary_metrics.csv`):
 
-| Trường hợp | Tuần tự (ms) | Atomic `T = 4` (ms) | `S = t_seq / t_atomic` |
-|---|---|---|---|
-| Đều, `K = 16` | khoảng 38 | 824,6 | 0,046 |
-| Đều, `K = 10000` | khoảng 53 | 158,5 | 0,33 |
-| Lệch, `K = 16` | khoảng 132 | 1340,5 | 0,097 |
-| Lệch, `K = 10000` | khoảng 132 | 1172,6 | 0,112 |
+**1) So sánh theo số luồng tại `N = 50.000.000`, `K = 256`:**
 
-Thứ hạng khớp bảng 6.4: dữ liệu đều với `K` lớn ít contention nhất; `K = 16` và dữ liệu lệch tệ nhất, và tăng `K` gần như không giúp dữ liệu lệch. Không cấu hình nào có `S ≥ 1`: mỗi phần tử một lệnh atomic là quá đắt so với một phép tăng thường.
+| Phân bố | `seq` (s) | `atomic T = 1` (s) | `atomic T = 4` (s) | `S_atomic(4)` | `reduction T = 4` (s) | `S_reduction(4)` |
+|---|---:|---:|---:|---:|---:|---:|
+| Đều (`uniform`) | 0.088 | 0.438 | 0.619 | 0.14× | 0.045 | 1.96× |
+| Lệch (`skewed`) | 0.112 | 0.485 | 1.074 | 0.10× | 0.038 | 2.95× |
 
-Bản C chính thức (`hist_atomic.c`), một lần chạy `N = 50.000.000`, `K = 256`, `T = 4` (giây): đều 0,446 so với tuần tự 0,039; lệch 1,070 so với tuần tự 0,137. Cùng cấu hình, Local Reduction chỉ mất 0,027 (đều) và 0,036 (lệch), xác nhận rằng nguyên nhân chậm là việc nhiều thread ghi chung mảng `hist`.
+**2) Ảnh hưởng của số bin `K` tại `N = 250.000.000`, `T = 4`:**
 
-Tính đúng đắn: `--verify` cho `verified = 1` ở mọi cấu hình đã chạy. Biên dịch với `-DNO_ATOMIC` (bỏ `#pragma omp atomic update`) thì `N = 10M`, `K = 64`, lệch, `T = 4` chỉ đếm được 2.615.198 / 9.015.648 phần tử ở bin 0 (`verified = 0`), chứng minh lost update ở mục 3.2 có xảy ra thực tế.
+| Trường hợp | `seq` (s) | `atomic T = 4` (s) | `S_atomic(4)` | `reduction T = 4` (s) | `S_reduction(4)` |
+|---|---:|---:|---:|---:|---:|
+| Đều, `K = 64` | 0.373 | 3.304 | 0.11× | 0.299 | 1.25× |
+| Đều, `K = 256` | 0.352 | 3.115 | 0.11× | 0.231 | 1.52× |
+| Đều, `K = 4096` | 0.379 | 2.185 | 0.17× | 0.253 | 1.50× |
+| Lệch, `K = 64` | 0.564 | 5.229 | 0.11× | 0.225 | 2.51× |
+| Lệch, `K = 256` | 0.563 | 5.086 | 0.11× | 0.224 | 2.51× |
+| Lệch, `K = 4096` | 0.569 | 4.946 | 0.12× | 0.234 | 2.43× |
+
+**Nhận xét đối chiếu:**
+- Thứ hạng hoàn toàn khớp dự đoán ở mục 6.4: trên dữ liệu đều, tăng `K` từ 64 lên 4096 giúp `atomic` giảm ~34% thời gian (`3.304s` → `2.185s`) nhờ giảm false sharing; ngược lại trên dữ liệu lệch, tăng `K` gần như không cải thiện (`5.229s` → `4.946s`) vì 90% vẫn dồn vào 1 cache line của `bins[0]`.
+- Không cấu hình nào của `atomic` đạt `S ≥ 1`: ngay ở `T = 1`, `atomic` đã chậm hơn `seq` khoảng 5× do chi phí nội tại của lệnh `lock add`, và khi tăng lên `T = 4`, tranh chấp cache line kéo hiệu năng xuống còn `0.10×–0.17×` (chậm hơn Local Reduction tới **21×–28×** trên dữ liệu lệch).
+- **Tính đúng đắn:** Toàn bộ 885/885 lần đo (trong đó 360 lần của `atomic`) đều cho `verified = 1`. Ngoài ra, khi biên dịch đối chứng với `-DNO_ATOMIC` (bỏ `#pragma omp atomic update`), cấu hình `N = 10M`, `K = 64`, `skewed`, `T = 4` chỉ đếm được `2.615.198 / 9.015.648` phần tử ở bin 0 (`verified = 0`), chứng minh lỗi lost update ở mục 3.2 xảy ra thực tế.

@@ -128,8 +128,20 @@
 - Kết quả: `scripts/run_benchmarks_atomic.py` sinh 75 lần chạy A1 và 810 lần chạy Histogram, ghi và flush từng dòng, có tùy chọn `--quick`, `--only`, `--reps`, `--output`, `--skip-build`; báo số lần lỗi và số dòng `verified != 1`.
 - Phần đã sử dụng: Toàn bộ mã nguồn `scripts/run_benchmarks_atomic.py`.
 - Chỉnh sửa của nhóm: Gọi `build.bat` bằng đường dẫn tuyệt đối vì `cmd` không tìm file trong thư mục hiện hành khi chạy từ Git Bash; ép stdout/stderr sang UTF-8 để in tiếng Việt khi chuyển hướng ra file.
-- Kiểm chứng: `python scripts/run_benchmarks_atomic.py --quick` cho 46/46 dòng `verified = 1`. Bản biên dịch với `-DNO_ATOMIC`, cấu hình `N = 10M`, `K = 64`, `skewed`, `T = 4`: bin 0 chỉ đếm được 2.615.198 so với 9.015.648 của bản tuần tự, `verified = 0`, chứng minh atomic là cần thiết.
-- Commit/issue liên quan: Commit đưa `scripts/run_benchmarks_atomic.py` lên nhánh `feature/hist-atomic`.
+- Kiểm chứng: `python scripts/run_benchmarks.py --quick` cho 46/46 dòng `verified = 1`. Bản biên dịch với `-DNO_ATOMIC`, cấu hình `N = 10M`, `K = 64`, `skewed`, `T = 4`: bin 0 chỉ đếm được 2.615.198 so với 9.015.648 của bản tuần tự, `verified = 0`, chứng minh atomic là cần thiết.
+- Commit/issue liên quan: Commit đưa `scripts/run_benchmarks_atomic.py` lên nhánh `feature/hist-atomic` (đã đổi tên thành `scripts/run_benchmarks.py` sau khi gộp nhánh).
+
+### 12
+- Thời gian: 2026-12-12
+- Người sử dụng: Nguyễn Trí Hùng
+- Công cụ/mô hình: Antigravity (Gemini)
+- Mục đích: Rà soát toàn diện mã nguồn, dữ liệu thực nghiệm, tài liệu và nâng cấp chất lượng 4 biểu đồ phục vụ báo cáo và thuyết trình.
+- Prompt hoặc tóm tắt prompt: Rà soát toàn bộ mã nguồn C, script benchmark/plot, tài liệu PCAM, số liệu CSV và cấu trúc slide; dọn các file kết quả thử nghiệm cũ, đồng bộ tài liệu với số liệu thực nghiệm chính thức (885 lần đo) và chuẩn hóa tiếng Việt có dấu + nhãn số liệu cho 4 biểu đồ.
+- Kết quả: Loại bỏ các file kết quả thử nghiệm cũ và `scripts/analyze_contention.py`; cập nhật `.gitignore` để theo dõi bộ kết quả chính thức (`benchmark_results.csv`, `summary_metrics.csv`, `results/plots/*.png`) và loại trừ thư mục `Slide/`; nâng cấp `scripts/plot_results.py` vẽ lại 4 biểu đồ có dấu tiếng Việt kèm nhãn giá trị rõ ràng; bổ sung MSSV vào `CONTRIBUTIONS.md`, `README.md` và cập nhật mục 6 của `docs/pcam_atomic.md` theo số liệu chính thức.
+- Phần đã sử dụng: Toàn bộ các bản chỉnh sửa tài liệu, `.gitignore` và nâng cấp hiển thị trong `scripts/plot_results.py`.
+- Chỉnh sửa của nhóm: Kiểm tra lại toàn bộ 4 biểu đồ PNG sau khi xuất, xác nhận khớp số liệu `summary_metrics.csv` và kiểm duyệt nội dung trước khi đẩy lên nhánh `main`.
+- Kiểm chứng: Chạy lại `python scripts/plot_results.py` từ `results/benchmark_results.csv` (885/885 `verified = 1`), kiểm tra trực quan 4 ảnh PNG mới và rà soát `git status`/`git diff`.
+- Commit/issue liên quan: Commit chuẩn hóa kết quả chính thức, biểu đồ và tài liệu trước khi nộp.
 
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.
