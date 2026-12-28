@@ -141,7 +141,31 @@
 - Phần đã sử dụng: Toàn bộ các bản chỉnh sửa tài liệu, `.gitignore` và nâng cấp hiển thị trong `scripts/plot_results.py`.
 - Chỉnh sửa của nhóm: Kiểm tra lại toàn bộ 4 biểu đồ PNG sau khi xuất, xác nhận khớp số liệu `summary_metrics.csv` và kiểm duyệt nội dung trước khi đẩy lên nhánh `main`.
 - Kiểm chứng: Chạy lại `python scripts/plot_results.py` từ `results/benchmark_results.csv` (885/885 `verified = 1`), kiểm tra trực quan 4 ảnh PNG mới và rà soát `git status`/`git diff`.
-- Commit/issue liên quan: Commit chuẩn hóa kết quả chính thức, biểu đồ và tài liệu trước khi nộp.
+- Commit/issue liên quan: Commit `bb63514` chuẩn hóa kết quả chính thức, biểu đồ và tài liệu trước khi nộp.
+
+### 13
+- Thời gian: 2026-12-12 – 2026-12-13
+- Người sử dụng: Nguyễn Trí Hùng
+- Công cụ/mô hình: Antigravity (Gemini)
+- Mục đích: Hỗ trợ cấu trúc, định dạng LaTeX Beamer (Prism) và biên tập thống nhất bộ slide thuyết trình của nhóm dựa trên mã nguồn, tài liệu PCAM và số liệu thực nghiệm đã hoàn thiện.
+- Prompt hoặc tóm tắt prompt: Từ mã nguồn, tài liệu `docs/pcam_*.md`, bảng `results/summary_metrics.csv` và 4 biểu đồ đã chạy sẵn của nhóm, hỗ trợ đề xuất bố cục từng phần slide (Bài chung A1, Histogram tuần tự/Atomic/Local Histogram + Reduction, Thực nghiệm & Đánh giá), chuẩn hóa mã LaTeX Beamer, gộp phần nội dung của các thành viên và xử lý các lỗi tràn khung/cắt chữ khi biên dịch trên Prism.
+- Kết quả: Đề xuất bố cục slide gọn rõ theo quy tắc do nhóm đặt ra (cô đọng, đúng thời lượng thuyết trình ~20 phút, tách bạch rõ phần lý thuyết tổng quát và phần số liệu thực nghiệm) và hỗ trợ tinh chỉnh mã Beamer/TikZ để hiển thị cân đối.
+- Phần đã sử dụng: Tham khảo cấu trúc trình bày, mã định dạng khung Beamer/TikZ và các bản rà soát bố cục hiển thị cho thư mục `Slide/` (xuất bản PDF `TTSS_slide-4.pdf`).
+- Chỉnh sửa của nhóm: Nhóm chủ động quyết định cấu trúc 3 phần và quy ước tiêu đề từng slide; tự kiểm duyệt từng trang sau khi biên dịch trên Prism, yêu cầu tách/giữ nguyên vẹn hàm mã nguồn, phân biệt rõ bộ mẫu `sample_small.txt` (chỉ test nhanh) với dữ liệu đo trên RAM, gộp và tinh chỉnh phần trình bày của cả 3 thành viên.
+- Kiểm chứng: Biên dịch trực tiếp toàn bộ bộ slide trên Prism, rà soát từng trang PDF về bố cục, công thức, tên hàm và đối chiếu 100% số liệu trên slide với `results/summary_metrics.csv`.
+- Commit/issue liên quan: Không đẩy lên Git (thư mục `Slide/` được loại trừ qua `.gitignore` theo quy ước của nhóm, nộp kèm bản PDF).
+
+### 14
+- Thời gian: 2026-12-26 – 2026-12-28
+- Người sử dụng: Nguyễn Trí Hùng
+- Công cụ/mô hình: Antigravity (Gemini)
+- Mục đích: Hỗ trợ khởi tạo khung LaTeX trên Overleaf, rà soát văn phong học thuật, vẽ sơ đồ TikZ và kiểm tra tính nhất quán kỹ thuật cho báo cáo cuối kỳ của nhóm.
+- Prompt hoặc tóm tắt prompt: Dựa trên toàn bộ mã nguồn `src/`, tài liệu thiết kế `docs/pcam_*.md`, dữ liệu đo chính thức `results/*.csv`, 4 biểu đồ và quy chuẩn soạn thảo do nhóm quy định, hỗ trợ dựng khung LaTeX (bìa, mục lục, gói lệnh, bảng biểu), đề xuất dàn ý từng mục trước khi viết và rà soát lỗi cú pháp/tham chiếu/tràn lề trong quá trình hoàn thiện 5 chương báo cáo.
+- Kết quả: Hỗ trợ hoàn thiện khung LaTeX biên dịch sạch bằng `pdfLaTeX` trên Overleaf, các sơ đồ TikZ minh họa PCAM/bộ nhớ đệm, các bảng trích xuất số liệu từ `benchmark_results.csv` và `summary_metrics.csv`, cùng các lượt kiểm tra tĩnh cú pháp/tham chiếu.
+- Phần đã sử dụng: Sử dụng khung cấu hình LaTeX, bản nháp đã qua duyệt dàn ý của từng mục, các sơ đồ TikZ và công cụ kiểm tra tĩnh cú pháp trong thư mục `Report/` (xuất bản PDF cuối `Bao_cao_ttss_nhom17.pdf`).
+- Chỉnh sửa của nhóm: Nhóm trực tiếp đặt tiêu chuẩn trình bày và duyệt dàn ý trước từng mục; chủ động biên tập lại văn phong, thuật ngữ (phân biệt *hiệu năng* với *hiệu suất* $E(p)$, dùng thống nhất *race condition*, *false sharing*, `phương án Atomic`, `phương án Local Histogram + Reduction`), chỉnh lại cấu trúc Chương 5 theo đúng 1-1 yêu cầu đề cương, tự biên tập phần Lời cảm ơn/Tóm tắt/Đóng góp và cập nhật đồng bộ `CONTRIBUTIONS.md`.
+- Kiểm chứng: Biên dịch nhiều vòng trên Overleaf bằng `pdfLaTeX`, đọc duyệt từng trang trên toàn bộ 61 trang bản PDF cuối (`Bao_cao_ttss_nhom17.pdf`), kiểm tra hiển thị từng hình vẽ/bảng biểu/tài liệu tham khảo và đối chiếu lại toàn bộ số liệu với `results/benchmark_results.csv` và `results/summary_metrics.csv`.
+- Commit/issue liên quan: Commit `f689f7c` (đồng bộ `CONTRIBUTIONS.md`); thư mục mã nguồn `Report/` giữ cục bộ để biên dịch Overleaf và nộp bản PDF chính thức.
 
 ## Tuyên bố
 Nhóm chịu trách nhiệm về tính đúng đắn, bản quyền, số liệu thực nghiệm và mọi nội dung đã nộp.

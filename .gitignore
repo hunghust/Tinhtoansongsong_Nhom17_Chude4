@@ -9,8 +9,10 @@ data/large_*
 *.json
 *_quick.csv
 
-# Presentation slides (kept locally, not pushed to GitHub)
+# Presentation slides, LaTeX report & local drafting rules (not pushed to GitHub)
 Slide/
+Report/
+AGENTS.md
 
 # IDE / Editor configuration
 .vscode/
